@@ -1,7 +1,8 @@
 import fs from 'fs';
 const els={};
-function el(id){return els[id]??={value:'namaste',checked:true,textContent:'',innerHTML:'',addEventListener(){},appendChild(){},append(){},focus(){}};}
-global.document={getElementById:el,querySelectorAll:()=>[],createElement:()=>({append(){},appendChild(){}}),createTextNode:t=>t};
+function makeEl(v=''){return {value:v,checked:true,textContent:'',innerHTML:'',hidden:false,className:'',dataset:{},style:{},classList:{add(){},remove(){},toggle(){}},setAttribute(){},addEventListener(){},appendChild(){},append(){},focus(){},querySelectorAll:()=>[]};}
+function el(id){return els[id]??=makeEl('namaste');}
+global.document={getElementById:el,querySelectorAll:()=>[],createElement:()=>makeEl(),createTextNode:t=>t};
 global.localStorage={getItem:()=>'{}',setItem(){}};
 global.fetch=async(u)=>({ok:true,json:async()=>JSON.parse(fs.readFileSync('web/'+u,'utf8')),text:async()=>fs.readFileSync('web/'+u,'utf8')});
 eval(fs.readFileSync('web/app.js','utf8')+';globalThis.__cand=candidates;globalThis.__load=load;globalThis.__beam=beamWord;');

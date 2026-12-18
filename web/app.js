@@ -111,8 +111,12 @@ async function load() {
     lexicon = loadedLexicon;
     for (const name in model.weights) weights[name] = dequantize(model.weights[name]);
     status.textContent = "Model epoch " + model.epoch + ", running on your device. Your text stays on this page.";
+    el("sheet").setAttribute("aria-busy", "false");
     convert();
   } catch (e) {
+    el("sheet").setAttribute("aria-busy", "false");
+    el("output").textContent = "The model could not load. Check your connection, then retry.";
+    el("output").classList.add("is-empty");
     status.textContent = "The model did not load (" + e.message + "). ";
     const retry = document.createElement("button");
     retry.className = "example";
@@ -309,8 +313,37 @@ function convert() {
     prevWord = word;
   });
 
-  el("output").textContent = parts.join("");
+  const output = el("output");
+  const converted = parts.join("");
+  output.textContent = converted || "Devanagari will appear here as you type.";
+  output.classList.toggle("is-empty", !converted);
   renderCandidates(text);
+}
+
+let currentCandidates = [];
+let currentWord = "";
+let highlightedCandidate = 0;
+
+function pickCandidate(index) {
+  const candidate = currentCandidates[index];
+  if (!candidate || !currentWord) return;
+  const personal = personalWords();
+  personal[currentWord.toLowerCase()] = candidate.text;
+  try { localStorage.setItem("nepalish-personal", JSON.stringify(personal)); } catch (e) {}
+  candidateCache.delete(currentWord.toLowerCase());
+  convert();
+  el("input").focus();
+}
+
+function highlightCandidate(index, focusKey) {
+  if (!currentCandidates.length) return;
+  highlightedCandidate = (index + currentCandidates.length) % currentCandidates.length;
+  const keys = [...el("cands").querySelectorAll(".cand")];
+  keys.forEach((key, i) => {
+    key.classList.toggle("is-highlighted", i === highlightedCandidate);
+    key.tabIndex = i === highlightedCandidate ? 0 : -1;
+  });
+  if (focusKey && keys[highlightedCandidate]) keys[highlightedCandidate].focus();
 }
 
 function renderCandidates(text) {
@@ -318,14 +351,20 @@ function renderCandidates(text) {
   const last = words[words.length - 1] || "";
   const box = el("cands");
   box.innerHTML = "";
+  currentWord = last;
+  currentCandidates = [];
+  highlightedCandidate = 0;
   if (!/^[A-Za-z]+$/.test(last) || keepInEnglish(last)) {
     const empty = document.createElement("p");
     empty.className = "cands-empty";
-    empty.textContent = "Candidates appear here while you type a word.";
+    empty.textContent = text.trim()
+      ? "Finish a Roman Nepali word and its spelling keys will appear here."
+      : "Start typing and spelling keys for the last word will appear here.";
     box.appendChild(empty);
     return;
   }
-  candidates(last).forEach((candidate, i) => {
+  currentCandidates = candidates(last);
+  currentCandidates.forEach((candidate, i) => {
     const button = document.createElement("button");
     button.className = "cand";
     const number = document.createElement("span");
@@ -334,14 +373,37 @@ function renderCandidates(text) {
     const source = document.createElement("span");
     source.className = "cand-src";
     source.textContent = candidate.source;
-    button.append(number, document.createTextNode(candidate.text), source);
-    button.onclick = () => {
-      const personal = personalWords();
-      personal[last.toLowerCase()] = candidate.text;
-      localStorage.setItem("nepalish-personal", JSON.stringify(personal));
-      candidateCache.delete(last.toLowerCase());
-      convert();
-    };
+    const word = document.createElement("span");
+    word.lang = "ne";
+    word.textContent = candidate.text;
+    button.append(number, word, source);
+    button.type = "button";
+    button.setAttribute("aria-pressed", i === 0 ? "true" : "false");
+    button.setAttribute("aria-label",
+      "Option " + (i + 1) + ": " + candidate.text + ", " + candidate.source + " spelling"
+      + (i === 0 ? ", currently used in the output" : "") + ". Activate to use and save it.");
+    button.tabIndex = i === 0 ? 0 : -1;
+    button.classList.toggle("is-highlighted", i === 0);
+    button.addEventListener("focus", () => highlightCandidate(i, false));
+    button.addEventListener("mouseenter", () => highlightCandidate(i, false));
+    button.addEventListener("keydown", event => {
+      if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+        event.preventDefault(); highlightCandidate(i + 1, true);
+      } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+        event.preventDefault(); highlightCandidate(i - 1, true);
+      } else if (event.key === "Home") {
+        event.preventDefault(); highlightCandidate(0, true);
+      } else if (event.key === "End") {
+        event.preventDefault(); highlightCandidate(currentCandidates.length - 1, true);
+      } else if (/^[1-5]$/.test(event.key)) {
+        event.preventDefault(); highlightCandidate(Number(event.key) - 1, true);
+      } else if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault(); pickCandidate(i);
+      } else if (event.key === "Escape") {
+        event.preventDefault(); el("input").focus();
+      }
+    });
+    button.onclick = () => pickCandidate(i);
     box.appendChild(button);
   });
 }
@@ -377,5 +439,31 @@ document.querySelectorAll("[data-ex]").forEach(button => {
     el("input").focus();
   };
 });
+
+
+el("input").addEventListener("keydown", event => {
+  if (event.altKey && /^[1-5]$/.test(event.key)) {
+    event.preventDefault();
+    pickCandidate(Number(event.key) - 1);
+  } else if (event.key === "ArrowDown" && currentCandidates.length
+      && el("input").selectionStart === el("input").value.length) {
+    event.preventDefault();
+    highlightCandidate(highlightedCandidate, true);
+  }
+});
+
+const howto = el("howto");
+try {
+  if (localStorage.getItem("nepalish-howto-dismissed") === "1") howto.hidden = true;
+} catch (e) {}
+el("dismiss-howto").onclick = () => {
+  howto.hidden = true;
+  try { localStorage.setItem("nepalish-howto-dismissed", "1"); } catch (e) {}
+  el("input").focus();
+};
+el("show-howto").onclick = () => {
+  howto.hidden = false;
+  el("dismiss-howto").focus();
+};
 
 load();
