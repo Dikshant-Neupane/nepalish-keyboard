@@ -61,6 +61,24 @@ const COMMON = {
   chhan: "छन्", janxu: "जान्छु"
 };
 
+// Chat spellings of the common words above: chhito typed chito, chhaina
+// typed chaina. Same substitutions the training augmentation uses. Exact
+// COMMON entries always win; a variant never replaces a real entry.
+const COMMON_VARIANTS = {};
+for (const [word, dev] of Object.entries(COMMON)) {
+  const subs = [["chh", "ch"], ["chh", "x"], ["aa", "a"], ["ee", "i"],
+    ["oo", "u"], ["ph", "f"], ["bh", "b"], ["dh", "d"], ["gh", "g"],
+    ["jh", "j"], ["th", "t"], ["kh", "k"], ["sh", "s"], ["ai", "ae"],
+    ["au", "ou"]];
+  for (const [from, to] of subs) {
+    if (!word.includes(from)) continue;
+    const variant = word.replace(from, to);
+    if (variant.length >= 2 && !COMMON[variant] && !COMMON_VARIANTS[variant]) {
+      COMMON_VARIANTS[variant] = dev;
+    }
+  }
+}
+
 const POSTPOSITIONS = {
   lai: "लाई", le: "ले", bata: "बाट", ko: "को",
   sanga: "सँग", dekhi: "देखि", samma: "सम्म", haru: "हरू",
@@ -254,6 +272,7 @@ function candidates(word) {
   const personal = personalWords();
   if (personal[w]) push(personal[w], "yours");
   if (COMMON[w]) push(COMMON[w], "common");
+  else if (COMMON_VARIANTS[w]) push(COMMON_VARIANTS[w], "common");
   (lexicon[w] || []).forEach(text => push(text, "lexicon"));
   if (!personal[w]) beamWord(w).forEach(text => push(text, "model"));
   const result = out.slice(0, 5);
