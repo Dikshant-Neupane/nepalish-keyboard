@@ -335,13 +335,27 @@ function pickCandidate(index) {
   el("input").focus();
 }
 
-function highlightCandidate(index, focusKey) {
+function pressedCandidateIndex() {
+  const keys = [...el("cands").querySelectorAll(".cand")];
+  const index = keys.findIndex(key => key.getAttribute("aria-pressed") === "true");
+  return index < 0 ? 0 : index;
+}
+
+function clearCandidateHighlight() {
+  highlightedCandidate = pressedCandidateIndex();
+  [...el("cands").querySelectorAll(".cand")].forEach((key, i) => {
+    key.classList.remove("is-highlighted");
+    key.tabIndex = i === highlightedCandidate ? 0 : -1;
+  });
+}
+
+function highlightCandidate(index, focusKey, updateRoving = true) {
   if (!currentCandidates.length) return;
   highlightedCandidate = (index + currentCandidates.length) % currentCandidates.length;
   const keys = [...el("cands").querySelectorAll(".cand")];
   keys.forEach((key, i) => {
     key.classList.toggle("is-highlighted", i === highlightedCandidate);
-    key.tabIndex = i === highlightedCandidate ? 0 : -1;
+    if (updateRoving) key.tabIndex = i === highlightedCandidate ? 0 : -1;
   });
   if (focusKey && keys[highlightedCandidate]) keys[highlightedCandidate].focus();
 }
@@ -372,8 +386,9 @@ function renderCandidates(text) {
     number.textContent = i + 1;
     const source = document.createElement("span");
     source.className = "cand-src";
-    source.textContent = candidate.source;
+    source.textContent = candidate.source + (i === 0 ? " · in use" : "");
     const word = document.createElement("span");
+    word.className = "cand-word";
     word.lang = "ne";
     word.textContent = candidate.text;
     button.append(number, word, source);
@@ -383,9 +398,8 @@ function renderCandidates(text) {
       "Option " + (i + 1) + ": " + candidate.text + ", " + candidate.source + " spelling"
       + (i === 0 ? ", currently used in the output" : "") + ". Activate to use and save it.");
     button.tabIndex = i === 0 ? 0 : -1;
-    button.classList.toggle("is-highlighted", i === 0);
     button.addEventListener("focus", () => highlightCandidate(i, false));
-    button.addEventListener("mouseenter", () => highlightCandidate(i, false));
+    button.addEventListener("mouseenter", () => highlightCandidate(i, false, false));
     button.addEventListener("keydown", event => {
       if (event.key === "ArrowRight" || event.key === "ArrowDown") {
         event.preventDefault(); highlightCandidate(i + 1, true);
@@ -400,13 +414,20 @@ function renderCandidates(text) {
       } else if (event.key === "Enter" || event.key === " ") {
         event.preventDefault(); pickCandidate(i);
       } else if (event.key === "Escape") {
-        event.preventDefault(); el("input").focus();
+        event.preventDefault(); clearCandidateHighlight(); el("input").focus();
       }
     });
     button.onclick = () => pickCandidate(i);
     box.appendChild(button);
   });
 }
+
+el("cands").addEventListener("focusout", event => {
+  if (!el("cands").contains(event.relatedTarget)) clearCandidateHighlight();
+});
+el("cands").addEventListener("mouseleave", () => {
+  if (!el("cands").contains(document.activeElement)) clearCandidateHighlight();
+});
 
 let debounce;
 el("input").addEventListener("input", () => {
