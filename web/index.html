@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nepalish Keyboard, Roman Nepali to Devanagari</title>
+<meta name="description" content="Type Roman Nepali the way you chat and get Devanagari. A small character model trained on Aksharantar, running in your browser.">
+<style>
+:root {
+  --paper: #f7f4ee;
+  --card: #fdfbf7;
+  --ink: #1f1b16;
+  --secondary: #5e554a;
+  --muted: #7b7266;
+  --line: rgba(31, 27, 22, 0.12);
+  --accent: #b3261e;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+}
+main { max-width: 760px; margin: 0 auto; padding: 48px 24px 64px; }
+h1 { font-size: 40px; line-height: 1.1; font-weight: 500; margin: 0 0 8px; }
+h1 .dev { color: var(--accent); }
+.sub { color: var(--secondary); font-size: 17px; line-height: 1.55; margin: 0 0 32px; max-width: 600px; }
+label { display: block; font-size: 14px; font-weight: 500; margin-bottom: 8px; }
+textarea {
+  width: 100%;
+  padding: 16px;
+  font: inherit;
+  font-size: 20px;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  resize: vertical;
+}
+textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+#cands { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; min-height: 44px; }
+.cand {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 12px;
+  font: inherit;
+  font-size: 19px;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-bottom: 3px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: border-color 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.cand:hover { border-color: var(--accent); }
+.cand:active { transform: translateY(1px); border-bottom-width: 2px; }
+.cand-num { font-size: 12px; color: var(--accent); font-variant-numeric: tabular-nums; }
+.cand-src { font-size: 12px; color: var(--muted); }
+.hint { font-size: 13px; color: var(--muted); margin: 4px 0 0; }
+.out { margin-top: 28px; }
+#output {
+  min-height: 72px;
+  padding: 12px 4px;
+  font-size: 34px;
+  line-height: 1.55;
+  word-break: break-word;
+  border-bottom: 1px solid var(--line);
+  background-image: repeating-linear-gradient(
+    to bottom, transparent 0, transparent 51px, var(--line) 51px, var(--line) 52px);
+}
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-top: 16px; }
+button.plain {
+  min-height: 44px;
+  padding: 8px 16px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--paper);
+  background: var(--ink);
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+button.quiet {
+  min-height: 44px;
+  padding: 8px 4px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--secondary);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+button.quiet:hover, .example:hover { color: var(--accent); }
+.keep { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 400; margin: 0; }
+.keep input { width: 18px; height: 18px; accent-color: var(--accent); }
+.examples { font-size: 14px; color: var(--muted); }
+.example {
+  padding: 4px 2px;
+  font: inherit;
+  font-size: 15px;
+  color: var(--secondary);
+  background: none;
+  border: 0;
+  border-bottom: 1px dotted var(--muted);
+  cursor: pointer;
+}
+#status { font-size: 13px; color: var(--muted); margin-top: 32px; }
+footer {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--secondary);
+}
+@media (max-width: 560px) {
+  main { padding: 32px 16px 48px; }
+  h1 { font-size: 32px; }
+  .sub { font-size: 16px; }
+  textarea { font-size: 18px; }
+  #output { font-size: 28px; }
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>Nepalish <span class="dev">नेपालिश</span></h1>
+  <p class="sub">Type Nepali the way you chat, like <span lang="ne-Latn">k xa sathi, hunxa ma aauchhu</span>, and read it back in Devanagari. Pick from the candidates when a word can be spelled more than one way.</p>
+
+  <label for="input">Roman Nepali</label>
+  <textarea id="input" rows="3" autofocus>namaste sathi, k xa? hunxa ma bholi college janchhu, meeting pani chha</textarea>
+  <div id="cands" aria-label="Candidates for the last word"></div>
+  <p class="hint">Candidates for the last word. Clicking one saves your spelling in this browser.</p>
+
+  <div class="out">
+    <label>Devanagari</label>
+    <div id="output" aria-live="polite" lang="ne"></div>
+  </div>
+
+  <div class="row">
+    <button class="plain" id="copy">Copy Devanagari</button>
+    <button class="quiet" id="clear-personal">Clear my saved words</button>
+    <label class="keep"><input type="checkbox" id="keep" checked> Keep English words like meeting</label>
+  </div>
+  <div class="row examples">
+    <span>Try</span>
+    <button class="example" data-ex="mero naam dikshant ho, ma kathmandu ma baschhu">mero naam dikshant ho</button>
+    <button class="example" data-ex="aaja mausam ramro chha, pokhara jane ho">aaja mausam ramro chha</button>
+    <button class="example" data-ex="malai nepali bolna man chha, aliali matra aauchha">malai nepali bolna man chha</button>
+  </div>
+
+  <div id="status">Loading the model.</div>
+  <footer>
+    This converts spelling, word by word. It does not translate, so a word like
+    <span lang="ne-Latn">kala</span> can be कला or काला and the choice is yours.
+    The model is a small character GRU trained on AI4Bharat Aksharantar
+    (CC-BY and CC0) and runs on your device.
+  </footer>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
