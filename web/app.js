@@ -58,7 +58,7 @@ const COMMON = {
   bistarai: "बिस्तारै", thik: "ठीक", sajilo: "सजिलो", gahro: "गाह्रो", naya: "नयाँ",
   purano: "पुरानो", thulo: "ठूलो", sano: "सानो", lago: "लाग्यो", bhanchhu: "भन्छु",
   sunchhu: "सुन्छु", bujhchhu: "बुझ्छु", khanchhu: "खान्छु", piuchhu: "पिउँछु", chhu: "छु",
-  chhan: "छन्"
+  chhan: "छन्", janxu: "जान्छु"
 };
 
 const POSTPOSITIONS = {
@@ -264,7 +264,7 @@ function candidates(word) {
 function keepInEnglish(word) {
   if (!el("keep").checked) return false;
   return ENGLISH.has(word.toLowerCase())
-    || (word.length >= 2 && word === word.toUpperCase());
+    || (word.length >= 1 && word === word.toUpperCase());
 }
 
 function convertWord(word) {
@@ -287,16 +287,32 @@ function shouldAttach(word, prevWord, nextWord) {
     && ["parchha", "hunuhunchha", "hunchha", "huncha"].includes(word);
 }
 
+const ABBREVIATIONS = new Set(["dr", "mr", "mrs", "ms", "prof", "st", "vs", "etc"]);
+
+function isSentencePeriod(tokens, i) {
+  const prev = tokens.slice(0, i).reverse().find(t => !/^\s+$/.test(t));
+  const next = tokens.slice(i + 1).find(t => !/^\s+$/.test(t));
+  if (!prev || prev === "." || next === ".") return false;
+  if (/^[A-Za-z]$/.test(prev)) return false;
+  if (/^[A-Za-z]+$/.test(prev) && ABBREVIATIONS.has(prev.toLowerCase())) return false;
+  return /^[A-Za-z]+$/.test(prev) || /^\d/.test(prev) || /[\u0900-\u097F]$/.test(prev);
+}
+
 function convert() {
   if (!model) return;
   const text = el("input").value;
-  const tokens = text.match(/https?:\/\/\S+|www\.\S+|[\w.+-]+@[\w-]+\.[\w.]+|[A-Za-z]+|\d+(?:[.,]\d+)?|\s+|[^\sA-Za-z\d]/g) || [];
+  const tokens = text.match(/https?:\/\/\S+|www\.\S+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?:e\.g|i\.e|etc|dr|mr|mrs|ms|prof|st|vs)\.|(?:[A-Za-z0-9-]+\.)+(?:com|org|net|edu|gov|io|np|dev|app|js|json|html|css|md)\b|[A-Za-z]+|\d+(?:[.,]\d+)*|\s+|[^\sA-Za-z\d]/gi) || [];
   const parts = [];
   let prevWord = null;
 
   tokens.forEach((token, i) => {
     if (!/^[A-Za-z]+$/.test(token)) {
-      parts.push(token);
+      if ((token === "." && isSentencePeriod(tokens, i)) || token === "|") {
+        while (parts.length && /^\s+$/.test(parts[parts.length - 1])) parts.pop();
+        parts.push("।");
+      } else {
+        parts.push(token);
+      }
       if (!/^\s+$/.test(token)) prevWord = null;
       return;
     }
