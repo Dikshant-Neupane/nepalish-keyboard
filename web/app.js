@@ -280,7 +280,7 @@ function shouldAttach(word, prevWord, nextWord) {
   if (word in POSTPOSITIONS) return !(word === "haru" && prevIsVerb);
   if (word === "ma") return LOCATIVE_NEXT.has(nextWord) || PLACES.has(prevWord);
   return /nu$/.test(prevWord)
-    && ["parchha", "bhayo", "hunuhunchha", "hunchha", "huncha"].includes(word);
+    && ["parchha", "hunuhunchha", "hunchha", "huncha"].includes(word);
 }
 
 function convert() {
@@ -318,7 +318,13 @@ function renderCandidates(text) {
   const last = words[words.length - 1] || "";
   const box = el("cands");
   box.innerHTML = "";
-  if (!/^[A-Za-z]+$/.test(last) || keepInEnglish(last)) return;
+  if (!/^[A-Za-z]+$/.test(last) || keepInEnglish(last)) {
+    const empty = document.createElement("p");
+    empty.className = "cands-empty";
+    empty.textContent = "Candidates appear here while you type a word.";
+    box.appendChild(empty);
+    return;
+  }
   candidates(last).forEach((candidate, i) => {
     const button = document.createElement("button");
     button.className = "cand";
